@@ -135,7 +135,7 @@ test('asset verifier fails closed from a fresh fixture for provenance, path, PNG
 
 test('generated current product surfaces use aliases while source identities and controlled body remain stable', async () => {
   const [portfolio, detail, projects, controlled] = await Promise.all([
-    read('pages/development.html'), read('pages/journal/alchemy-magical-crafting.html'), read('data/projects.json'), readBytes(new URL('docs/brand/master-design-v1.md', root))
+    read('pages/development.html'), read('pages/journal/metroidvania.html'), read('data/projects.json'), readBytes(new URL('docs/brand/master-design-v1.md', root))
   ]);
   assert.match(portfolio, /<h2>Violet Shelf<\/h2>/); assert.match(portfolio, /<h2>Myosotis<\/h2>/); assert.match(portfolio, /href="\.\.\/pages\/tools\.html"/); assert.doesNotMatch(portfolio, /Iris Shelf 项目状态/); assert.match(portfolio, /href="\.\.\/pages\/journal\.html"/);
   assert.match(detail, /<title>.* \| Myosotis<\/title>/);

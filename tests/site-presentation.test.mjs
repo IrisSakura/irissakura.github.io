@@ -31,7 +31,7 @@ test('navigation grouping keeps deep routes stable without duplicate active item
     'pages/tools.html': 'projects',
     'pages/framework/cases.html': 'projects',
     'pages/journal.html': 'projects',
-    'pages/journal/bowling.html': 'projects',
+    'pages/journal/metroidvania.html': 'projects',
     'pages/blog/authoritative-time-source.html': 'writing',
     'pages/contact.html': 'about',
     'pages/brand.html': 'about'

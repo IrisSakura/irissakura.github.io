@@ -32,7 +32,7 @@ export async function assertInterfaceConsistency(browser, baseUrl, output) {
         await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
         const state = await page.evaluate(({ fields, chips, cards }) => {
           const read = (selector, properties) => [...document.querySelectorAll(selector)]
-            // Offscreen archive cards use content-visibility:auto; inspect them after
+            // Offscreen note cards use content-visibility:auto; inspect them after
             // scrolling them into view below, rather than reading skipped subtrees.
             .filter(el => el.checkVisibility({ contentVisibilityAuto: true }))
             .map(el => {
@@ -70,19 +70,19 @@ export async function assertInterfaceConsistency(browser, baseUrl, output) {
     }
 
     await page.goto(baseUrl + '/pages/journal.html', { waitUntil: 'networkidle' });
-    const archiveCard = page.locator('.journal-design-scroll .design-summary-card').nth(1);
-    await archiveCard.scrollIntoViewIfNeeded();
+    const noteCard = page.locator('.journal-featured-scroll .note-card').nth(1);
+    await noteCard.scrollIntoViewIfNeeded();
     // Render the chip itself before measuring a content-visibility:auto subtree.
-    await archiveCard.locator('.note-tags > span').first().scrollIntoViewIfNeeded();
+    await noteCard.locator('.note-tags > span').first().scrollIntoViewIfNeeded();
     // Scrolling a content-visibility:auto subtree needs a painted frame before CSS measurement.
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    const archiveTags = await archiveCard.locator('.note-tags span').evaluateAll(elements => elements.map(el => {
+    const noteTags = await noteCard.locator('.note-tags span').evaluateAll(elements => elements.map(el => {
       const css = getComputedStyle(el);
       return { borderRadius: css.borderRadius, borderWidth: css.borderWidth, fontSize: css.fontSize, lineHeight: css.lineHeight };
     }));
-    assert.ok(archiveTags.length > 0, 'Scrolled archive card exposes its topic chips');
+    assert.ok(noteTags.length > 0, 'Scrolled note card exposes its topic chips');
     const chipSample = evidence.find(row => row.chips.length).chips[0].values;
-    for (const tag of archiveTags) assert.deepEqual(tag, chipSample, 'Rendered archive chip retains shared geometry');
+    for (const tag of noteTags) assert.deepEqual(tag, chipSample, 'Rendered note chip retains shared geometry');
 
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(baseUrl, { waitUntil: 'networkidle' });

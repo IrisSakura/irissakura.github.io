@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import test from 'node:test';
 
 const root = new URL('../', import.meta.url);
@@ -32,7 +32,9 @@ test('journal snapshot exposes a small curated public contract', async () => {
   assert.ok(!Object.hasOwn(data.summary, 'blogCount'));
   assert.equal(data.summary.knowledgeStreamCount, data.streams.length);
   assert.ok(data.streams.length > 0);
-  assert.ok(data.featuredNotes.length >= 6);
+  assert.deepEqual(data.featuredNotes.map(note => note.id), [
+    'rhythm-audio-clock', 'metroidvania', 'immersive-sim', 'colony-sim', 'godot-runtime', 'godot-resource'
+  ]);
   assert.match(data.sourceSnapshot.catalogDigest, /^[a-f0-9]{64}$/);
   assert.match(data.sourceSnapshot.sourceCommit, /^[a-f0-9]{40}$/);
   assert.equal(data.sourceSnapshot.sourceCommit, source.sourceCommit);
@@ -55,14 +57,11 @@ test('journal page statically renders every curated view and preserves the priva
   const html = await readText('pages/journal.html');
   const data = JSON.parse(await readText('data/journal.json'));
   const source = JSON.parse(await readText('data/journal-source.json'));
-  const publication = JSON.parse(await readText('config/blog-publication.json'));
-  const publishedBlogCount = publication.articles.filter((article) => (
-    ['approved', 'published'].includes(article.status)
-  )).length;
-  const detailIds = new Set([
-    ...data.featuredNotes.map((note) => note.id),
-    ...source.gameDesigns.map((design) => design.id)
-  ]);
+  const detailIds = new Set(data.featuredNotes.map(note => note.id));
+  const curation = JSON.parse(await readText('config/journal-curation.json'));
+  const files = await readdir(new URL('pages/journal/', root));
+  assert.deepEqual(files.sort(), [...detailIds].map(id => `${id}.html`).sort());
+  assert.doesNotMatch(html, /id="(?:recent-audits|game-design-library)"|class="(?:design-summary-card|journal-update-card)"/u);
   const details = new Map(await Promise.all([...detailIds].map(async (id) => (
     [id, await readText(`pages/journal/${id}.html`)]
   ))));
@@ -72,16 +71,7 @@ test('journal page statically renders every curated view and preserves the priva
   assert.ok(!html.includes('正在读取'));
   assert.doesNotMatch(html, /class="journal-dashboard"|class="journal-metric/u);
   assert.match(html, /href="blog.html">阅读文章/u);
-  for (const [className, titleId] of [
-    ['journal-featured-scroll', 'featured-notes-title'],
-    ['journal-audit-scroll', 'recent-audits-title'],
-    ['journal-design-scroll', 'game-design-library-title']
-  ]) {
-    assert.ok(
-      html.includes(`class="journal-scroll-region ${className}" role="region" aria-labelledby="${titleId}" tabindex="0"`),
-      `missing accessible scroll region ${className}`
-    );
-  }
+  assert.ok(html.includes('class="journal-scroll-region journal-featured-scroll" role="region" aria-labelledby="featured-notes-title" tabindex="0"'));
   for (const stream of data.streams) {
     assert.ok(html.includes(`data-stream="${stream.id}"`), `missing journal stream ${stream.id}`);
   }
@@ -93,36 +83,47 @@ test('journal page statically renders every curated view and preserves the priva
       assert.ok(detail.includes(heading), `${note.id} missing ${heading}`);
     }
   }
-  for (const design of source.gameDesigns) {
-    assert.ok(html.includes(`id="design-${design.id}"`), `missing game design summary ${design.id}`);
-    assert.ok(html.includes(`journal/${design.id}.html`), `missing game design detail link ${design.id}`);
-    const detail = details.get(design.id);
-    assert.ok(detail.includes(`<h1>${escapeHtml(design.title)}</h1>`), `missing design detail title ${design.id}`);
-    assert.ok(detail.includes('公开设计摘要'), `missing public design summary heading ${design.id}`);
-    assert.ok(detail.includes('完整设计正文保留在 Journal 研究仓库中'), `missing private design boundary ${design.id}`);
-    assert.ok(detail.includes('class="blog-prose research-prose"'), `missing public design summary prose ${design.id}`);
+  for (const note of curation.featuredNotes) {
+    assert.ok(html.includes(`id="note-${note.id}"`));
+    const detail = details.get(note.id);
+    assert.ok(detail.includes(`<h1>${escapeHtml(note.title)}</h1>`));
+    assert.ok(detail.includes(`../journal.html#note-${note.id}`));
+    if (note.source.kind === 'catalog') {
+      const design = source.gameDesigns.find(entry => entry.id === note.source.id);
+      assert.ok(detail.includes(escapeHtml(design.summary)), `missing public summary for ${note.id}`);
+      assert.ok(detail.includes('class="blog-prose research-prose"'));
+    }
     const headingLevels = [...detail.matchAll(/<h([1-6])\b/gu)].map((match) => Number(match[1]));
-    assert.equal(headingLevels.filter((level) => level === 1).length, 1, `${design.id} must expose exactly one page H1`);
+    assert.equal(headingLevels.filter((level) => level === 1).length, 1, `${note.id} must expose exactly one page H1`);
     assert.ok(
       headingLevels.every((level, index) => index === 0 || level <= headingLevels[index - 1] + 1),
-      `${design.id} contains a skipped heading level`
+      `${note.id} contains a skipped heading level`
     );
-    assert.doesNotMatch(detail, /COMPLETE RESEARCH/u, `${design.id} must not expose a full research body`);
+    assert.doesNotMatch(detail, /COMPLETE RESEARCH/u, `${note.id} must not expose a full research body`);
   }
-  for (const design of source.gameDesigns) {
-    const detail = details.get(design.id);
+  for (const note of data.featuredNotes) {
+    const detail = details.get(note.id);
     const ids = new Set([...detail.matchAll(/\sid="([^"]+)"/gu)].map((match) => match[1]));
     for (const match of detail.matchAll(/\shref="#([^"]+)"/gu)) {
       const target = decodeURIComponent(match[1]);
-      assert.ok(ids.has(target), `${design.id} has unresolved local heading anchor ${target}`);
+      assert.ok(ids.has(target), `${note.id} has unresolved local heading anchor ${target}`);
     }
   }
-  for (const audit of source.audits.slice(0, 6)) {
-    assert.ok(html.includes(`id="${audit.id}"`), `missing recent audit ${audit.id}`);
-    assert.ok(html.includes(audit.updatedAt), `missing recent audit date ${audit.id}`);
+  for (const audit of source.audits) assert.ok(!html.includes(`id="${audit.id}"`));
+  for (const { id } of source.gameDesigns) {
+    if (!detailIds.has(id)) assert.ok(!html.includes(`journal/${id}.html`));
   }
 
   assert.ok(!publicFiles.includes('154.37.215.57'));
   assert.ok(!publicFiles.includes('sakura-design-journal.git'));
   assert.ok(!publicFiles.includes('/Users/'));
+});
+
+test('blogs retain reference text without linking to archived details', async () => {
+  const html = await readText('pages/blog/authoritative-time-source.html');
+  assert.ok(html.includes('../journal/rhythm-audio-clock.html'));
+  for (const [slug, label] of [['fighting', '帧数据、动作仲裁与回滚'], ['racing-fixed-step', '固定步长、赛道拓扑与连续裁定']]) {
+    assert.ok(html.includes(label));
+    assert.ok(!html.includes('journal/' + slug + '.html'));
+  }
 });

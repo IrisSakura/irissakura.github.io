@@ -38,10 +38,11 @@ test('search assets stay within budget and reproduce the complete generated inde
 
 test('search assets split a growing multilingual corpus without dropping any fields or entries', async () => {
   const [index, budget] = await Promise.all([readJson('data/site-search-index.json'), readJson('config/performance-budget.json')]);
-  const documents = Array.from({ length: 8 }, (_, batch) => index.documents.map((document) => ({
+  const maxBytes = budget.searchIndexBytes;
+  const copies = Math.ceil(5 * maxBytes / Buffer.byteLength(JSON.stringify(index.documents)));
+  const documents = Array.from({ length: copies }, (_, batch) => index.documents.map((document) => ({
     ...document, id: `${document.id}-fixture-${batch}`
   }))).flat();
-  const maxBytes = budget.searchIndexBytes;
   const input = { documents };
   const files = buildSiteSearchAssets(input, maxBytes);
   const manifest = JSON.parse(files.get('index.json'));

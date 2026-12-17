@@ -1,7 +1,7 @@
 const TYPE_DEFINITIONS = [
   { id: 'article', label: '正式文章' },
   { id: 'game-design', label: '游戏设计' },
-  { id: 'framework-audit', label: '框架审计' }
+  { id: 'engine-research', label: '源码研究' }
 ];
 const ENGINE_DEFINITIONS = [
   { id: 'cocos-engine', label: 'Cocos Engine', tags: new Set(['cocos-engine']) },
@@ -14,12 +14,11 @@ const SOURCE_SHA_PATTERN = /\b[a-f0-9]{7,40}(?:\.{3}|…)?(?=\W|$)/giu;
 
 export function buildContentSearchIndex(sourceData, publishedBlogs, discovery) {
   if (
-    !Array.isArray(sourceData?.audits)
-    || !Array.isArray(sourceData?.gameDesigns)
+    !Array.isArray(sourceData?.featuredNotes)
     || !Array.isArray(publishedBlogs)
     || !Array.isArray(discovery?.series)
   ) {
-    throw new Error('Content search requires public audits, game designs, formal articles and taxonomy.');
+    throw new Error('Content search requires curated notes, formal articles and taxonomy.');
   }
 
   const entries = [
@@ -34,28 +33,20 @@ export function buildContentSearchIndex(sourceData, publishedBlogs, discovery) {
       updatedAt: article.updatedAt,
       url: `/pages/blog/${article.slug}.html`
     })),
-    ...sourceData.gameDesigns.map((design) => createEntry({
-      id: `game-design:${design.id}`,
-      type: 'game-design',
-      typeLabel: '游戏设计',
-      title: design.title,
-      summary: design.summary,
-      tags: design.tags,
-      series: '',
-      updatedAt: design.updatedAt,
-      url: `/pages/journal/${design.id}.html`
-    })),
-    ...sourceData.audits.map((audit) => createEntry({
-      id: `framework-audit:${audit.id}`,
-      type: 'framework-audit',
-      typeLabel: '框架审计',
-      title: audit.title,
-      summary: audit.summary,
-      tags: [],
-      series: '',
-      updatedAt: audit.updatedAt,
-      url: '/pages/journal.html#content-search'
-    }))
+    ...sourceData.featuredNotes.map((note) => {
+      const type = note.track === '源码研究' ? 'engine-research' : 'game-design';
+      return createEntry({
+        id: `${type}:${note.id}`,
+        type,
+        typeLabel: type === 'engine-research' ? '源码研究' : '游戏设计',
+        title: note.title,
+        summary: note.description,
+        tags: note.tags,
+        series: '',
+        updatedAt: note.updatedAt,
+        url: `/pages/journal/${note.id}.html`
+      });
+    })
   ].sort((left, right) => (
     right.updatedAt.localeCompare(left.updatedAt)
     || left.type.localeCompare(right.type)
@@ -90,7 +81,7 @@ export function buildContentSearchIndex(sourceData, publishedBlogs, discovery) {
 
   return {
     schemaVersion: 1,
-    generatedAt: sourceData.generatedAt,
+    generatedAt: sourceData.sourceSnapshot.generatedAt,
     totalCount: entries.length,
     facets,
     entries
@@ -137,7 +128,7 @@ function createEntry({ id, type, typeLabel, title, summary, tags, series, update
     tags: normalizedTags,
     series,
     engines: ENGINE_DEFINITIONS
-      .filter((definition) => normalizedTags.some((tag) => definition.tags.has(tag)))
+      .filter((definition) => normalizedTags.some((tag) => definition.tags.has(tag.toLowerCase())))
       .map((definition) => definition.id),
     updatedAt: updatedAt.slice(0, 10),
     url

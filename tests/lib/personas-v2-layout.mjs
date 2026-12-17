@@ -3,7 +3,7 @@ import { mkdir, writeFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 const widths=[2048,1600,1440,1280,992,900,769,600,390];
 const references=['framework','journal','tools','mods'];
-const routes=['index','development','brand','engineering',...references,'wisteria','mods/the-weaver','portfolio','game','now','contact','subscribe','blog','blog/authoritative-time-source','blog/series/sakura-framework-engineering','blog/tag/unity','journal/action-commitment','framework/runtime','framework-engineering','framework-quickstart','framework/cases/lifecycle-ownership','404'];
+const routes=['index','development','brand','engineering',...references,'wisteria','mods/the-weaver','portfolio','game','now','contact','subscribe','blog','blog/authoritative-time-source','blog/series/sakura-framework-engineering','blog/tag/unity','journal/metroidvania','framework/runtime','framework-engineering','framework-quickstart','framework/cases/lifecycle-ownership','404'];
 export async function assertPersonaLayouts(browser, baseUrl, output) {
  const page=await browser.newPage(); const evidence=[],failures=[];
  await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(baseUrl).origin?route.continue():route.abort());

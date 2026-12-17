@@ -16,7 +16,7 @@ test('decorations are idempotent and limited to the explicit intro routes', asyn
     assert.equal((output.match(/class="ambient-particle/g) ?? []).length, 12, file);
     assert.match(output, /data-ambient-layer aria-hidden="true"/);
   }
-  for (const file of ['pages/game.html', 'pages/blog/unity-quickstart.html', 'pages/journal/crpg.html', 'pages/framework/runtime.html']) {
+  for (const file of ['pages/game.html', 'pages/blog/unity-quickstart.html', 'pages/journal/metroidvania.html', 'pages/framework/runtime.html']) {
     const html = await read(file);
     assert.doesNotMatch(html, /data-ambient-layer|visual-decorations.css|class="profile-illustration"/, file);
   }

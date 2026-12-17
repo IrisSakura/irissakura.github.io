@@ -15,7 +15,7 @@ const pageContracts = {
   'pages/portfolio.html': ['portfolio-cases', 'work-mods', 'engineering-tools', 'consumer-lab'],
   'pages/framework.html': ['use-cases', 'architecture-map', 'pillars', 'reference', 'maturity', 'adoption', 'game-adoption', 'consumer-lab'],
   'pages/framework-engineering.html': ['depth-model', 'reader-paths', 'architecture-domains', 'evidence-boundary', 'adoption-route'],
-  'pages/journal.html': ['reading-routes', 'engine-research', 'content-search', 'featured-notes', 'knowledge-streams', 'recent-audits', 'game-design-library', 'evidence-chains'],
+  'pages/journal.html': ['reading-routes', 'engine-research', 'content-search', 'featured-notes', 'knowledge-streams', 'evidence-chains'],
   'pages/engineering.html': ['build-workflow', 'execution', 'continuity', 'capabilities'],
   'pages/tools.html': ['creative-workflow', 'tools', 'workbench', 'local-intelligence', 'status'],
   'pages/wisteria.html': ['world', 'skeletal-runtime', 'lifecycle', 'persistence', 'status'],

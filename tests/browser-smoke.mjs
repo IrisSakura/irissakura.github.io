@@ -1002,10 +1002,13 @@ try {
   }
   const searchResults = desktop.locator('[data-content-search-results] .content-search-result');
   await searchResults.first().waitFor({ state: 'visible' });
-  if (await searchResults.count() !== 12) {
+  if (await desktop.locator('.note-card').count() !== 6 || await desktop.locator('.design-summary-card, .journal-update-card').count()) {
+    throw new Error('Journal must show only the six featured notes');
+  }
+  if (await searchResults.count() !== Math.min(contentSearchIndex.totalCount, 12)) {
     throw new Error('Journal search does not show the initial bounded result set');
   }
-  if (await desktop.locator('[data-content-search-status]').innerText() !== `找到 ${contentSearchIndex.totalCount} 项，当前显示前 12 项。`) {
+  if (await desktop.locator('[data-content-search-status]').innerText() !== `找到 ${contentSearchIndex.totalCount} 项${contentSearchIndex.totalCount > 12 ? '，当前显示前 12 项' : ''}。`) {
     throw new Error('Journal search does not announce the complete public index count');
   }
   const queryInput = desktop.locator('[data-content-search-query]');
@@ -1033,14 +1036,14 @@ try {
     document.querySelectorAll('[data-content-search-results] .content-search-result').length === expectedCount
   ), Math.min(unitySearchCount, 12));
   await desktop.locator('[data-content-search-reset]').click();
-  await desktop.waitForFunction(() => document.querySelectorAll('[data-content-search-results] .content-search-result').length === 12);
+  await desktop.waitForFunction(count => document.querySelectorAll('[data-content-search-results] .content-search-result').length === count, Math.min(contentSearchIndex.totalCount, 12));
   const journalTitleBoundaryFailures = [];
   for (const [viewportName, viewport] of [
     ['desktop', { width: 1440, height: 900 }],
     ['mobile', { width: 390, height: 844 }]
   ]) {
     await desktop.setViewportSize(viewport);
-    const overflows = await desktop.locator('.journal-update-card h3, .design-summary-card h3').evaluateAll((headings) => (
+    const overflows = await desktop.locator('.journal-featured-scroll .note-card h3').evaluateAll((headings) => (
       headings.flatMap((heading) => {
         const overflow = heading.scrollWidth - heading.clientWidth;
         return overflow > 1

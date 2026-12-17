@@ -13,6 +13,13 @@ if (dataFiles.some((file) => !publicData.has(file)) || dataFiles.length !== publ
   throw new Error(`Public data projection differs from allowlist: ${dataFiles.join(', ')}`);
 }
 
+const curation = JSON.parse(await readFile(path.join(root, 'config/journal-curation.json'), 'utf8'));
+const allowedNotes = new Set(curation.featuredNotes.map(note => `${note.id}.html`));
+const noteFiles = await readdir(path.join(output, 'pages/journal'));
+if (allowedNotes.size !== 6 || noteFiles.length !== allowedNotes.size || noteFiles.some(file => !allowedNotes.has(file))) {
+  throw new Error('Pages must expose exactly the six curated research notes.');
+}
+
 const searchDirectory = path.join(output, 'dist/site-search');
 const [searchIndex, searchBudget, searchFiles] = await Promise.all([
   readFile(path.join(root, 'data/site-search-index.json'), 'utf8').then(JSON.parse),
@@ -46,6 +53,9 @@ for (const file of await walk(output)) {
   const text = await readFile(file, 'utf8');
   const relative = path.relative(output, file);
   assertPublishedSiteUrls(relative, text, siteUrl);
+  for (const [, slug] of text.matchAll(/\bjournal\/([a-z0-9-]+\.html)/gu)) {
+    if (!allowedNotes.has(slug)) errors.push(`${relative}: unlisted research link ${slug}`);
+  }
   for (const pattern of forbidden) if (pattern.test(text)) errors.push(`${relative}: ${pattern}`);
   for (const commit of sourceCommits) if (text.includes(commit)) errors.push(`${relative}: source commit ${commit.slice(0, 8)}`);
 }

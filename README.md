@@ -131,7 +131,9 @@ Iris Shelf 与 UDGAP 的 source-push 项目状态、共享 importer 和三路径
 
 ### 研究记录同步
 
-同步采用由 Journal `main` 推送触发的公开导出包，个人站不克隆或读取私有 Journal。
+2026-12-17 起暂停 Journal 自动同步。个人站只展示 `config/journal-curation.json` 中的六篇精选内容。独立博客及 RSS 继续发布。完整历史快照保留在 `data/journal-source.json`，旧详情页存放在 `archive/journal/`，两者均不进入 Pages。其他项目的同步不受影响。
+
+以下导入说明仅供恢复时使用。个人站不克隆或读取私有 Journal。
 需要在本地复现时，先在 Journal 生成导出目录，再导入本站：
 
 ```bash
@@ -139,7 +141,7 @@ npm run journal:import -- --input /path/to/public-export
 npm run journal:check -- --input /path/to/public-export
 ```
 
-策展白名单位于 `config/journal-curation.json`。游戏设计与框架审计只发布摘要。
+策展白名单位于 `config/journal-curation.json`。历史设计和审计摘要只供仓库查阅。
 Journal 的 `blogs/publication.v1.json` 是文章进入公开导出和个人站发布的授权边界。导入器会在
 同一次操作中收敛 `config/blog-publication.json`：既有条目保留站点侧 `status`、语义 `slug`
 和 `publishedAt`，从固定导出刷新其余 Journal-owned 元数据；新的语义 ID 默认以该 ID 作为 slug，

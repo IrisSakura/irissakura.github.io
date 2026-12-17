@@ -108,7 +108,7 @@ test('generated routes receive the correct mode and shared token styles', async 
     ['pages/tools.html', 'violet'],
     ['pages/mods.html', 'freesia'],
     ['pages/blog.html', 'journal'],
-    ['pages/journal/crpg.html', 'journal'],
+    ['pages/journal/metroidvania.html', 'journal'],
     ['pages/blog/authoritative-time-source.html', 'journal'],
     ['pages/game.html', 'game'],
     ['404.html', 'master']

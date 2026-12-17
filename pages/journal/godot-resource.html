@@ -87,7 +87,7 @@
 
 <main id="main-content" class="journal-detail-main">
     <article class="container journal-detail">
-        <a class="journal-back" href="../journal.html"><i class="fas fa-arrow-left" aria-hidden="true"></i>返回研究记录</a>
+        <a class="journal-back" href="../journal.html#note-godot-resource"><i class="fas fa-arrow-left" aria-hidden="true"></i>返回精选研究</a>
         <header><p class="journal-kicker">源码研究 · 2026-07-28</p><h1>ResourceLoader 线程化加载与完成边界</h1><p>研究加载任务、等待关系、缓存和主线程完成回调如何共同保证资源生命周期。</p><div class="note-tags"><span>Godot</span><span>Resource</span><span>Concurrency</span></div></header>
         <div class="article-shell"><details class="article-toc" open><summary>本文目录</summary><nav aria-label="本文目录"><ol><li class="toc-level-2"><a href="#question">问题背景</a></li><li class="toc-level-2"><a href="#method">研究方法</a></li><li class="toc-level-2"><a href="#finding">核心发现</a></li><li class="toc-level-2"><a href="#impact">对框架或游戏的影响</a></li></ol></nav></details><aside class="series-context"><p class="section-kicker">MYOSOTIS / RESEARCH</p><a href="../journal.html">返回研究档案 →</a></aside><div class="article-body"><div class="article-prose-section blog-prose"><div class="journal-detail-grid">
             <section><span>01 · QUESTION</span><h2 id="question">问题背景</h2><p>线程化资源加载如何保证等待、缓存和完成回调不会破坏生命周期？</p></section>
@@ -95,6 +95,7 @@
             <section><span>03 · FINDING</span><h2 id="finding">核心发现</h2><p>完成不是后台任务结束，而是依赖、缓存和主线程可见状态共同收敛。</p></section>
             <section><span>04 · IMPACT</span><h2 id="impact">对框架或游戏的影响</h2><p>影响框架异步资源服务的完成语义、取消边界和主线程交付约束。</p></section>
         </div></div></div></div>
+
         <footer class="journal-detail-update"><strong>更新时间</strong><time datetime="2026-07-28">2026-07-28</time></footer>
     </article>
 <!-- site-related:start --><!-- site-related:end -->

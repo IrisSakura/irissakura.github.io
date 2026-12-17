@@ -131,12 +131,10 @@ const PAGE_INDEXES = {
     insertBefore: '<section class="project-chapter" id="reading-routes"',
     items: [
       ['reading-routes', '按问题阅读'],
-      ['engine-research', '跨引擎研究'],
+      ['engine-research', 'Godot 源码'],
       ['content-search', '内容检索'],
       ['featured-notes', '精选主题'],
       ['knowledge-streams', '知识流'],
-      ['recent-audits', '近期审计'],
-      ['game-design-library', '设计资料库'],
       ['evidence-chains', '公开证据链']
     ]
   },
@@ -164,7 +162,7 @@ const PAGE_INDEXES = {
   }
 };
 
-const [site, framework, latestFrameworkAdoption, latestFrameworkQuickstart, frameworkStory, frameworkEngineering, frameworkArchitecture, frameworkEvidence, frameworkCaseStudies, frameworkEvolution, frameworkKnowledgeGraph, frameworkModuleReference, frameworkPlanCoverage, frameworkEvidenceAuthorities, frameworkPageShellTemplate, latestProjects, irisEngineering, consumerLab, consumerSyncRegistry, journal, journalSource, blogPublication, blogTaxonomy, evidenceChainData, evidenceChainAuthorities, themeConfig, brandConfig, sitePresentation, nowData, updatesData, modSeriesConfig, navbarTemplate, footerTemplate, contentRelations, analyticsConfig, verificationConfig, previousFrameworkReview] = await Promise.all([
+const [site, framework, latestFrameworkAdoption, latestFrameworkQuickstart, frameworkStory, frameworkEngineering, frameworkArchitecture, frameworkEvidence, frameworkCaseStudies, frameworkEvolution, frameworkKnowledgeGraph, frameworkModuleReference, frameworkPlanCoverage, frameworkEvidenceAuthorities, frameworkPageShellTemplate, latestProjects, irisEngineering, consumerLab, consumerSyncRegistry, journal, journalCuration, journalSource, blogPublication, blogTaxonomy, evidenceChainData, evidenceChainAuthorities, themeConfig, brandConfig, sitePresentation, nowData, updatesData, modSeriesConfig, navbarTemplate, footerTemplate, contentRelations, analyticsConfig, verificationConfig, previousFrameworkReview] = await Promise.all([
   readJson('data/site.json'),
   readJson('data/framework.json'),
   readJson('data/framework-adoption.json'),
@@ -185,6 +183,7 @@ const [site, framework, latestFrameworkAdoption, latestFrameworkQuickstart, fram
   readJson('data/consumer-lab.json'),
   readJson('config/consumer-sync.json'),
   readJson('data/journal.json'),
+  readJson('config/journal-curation.json'),
   readJson('data/journal-source.json'),
   readJson('config/blog-publication.json'),
   readJson('data/blog-taxonomy.json'),
@@ -261,43 +260,30 @@ const blogBodies = new Map(await Promise.all(journalSource.blogs.map(async (arti
 ))));
 const publishedBlogs = selectPublishedBlogs(blogPublication, journalSource, blogBodies);
 const publicationById = new Map(blogPublication.articles.map((article) => [article.sourceId, article]));
-const publicJournal = {
-  ...journal,
-  summary: { ...journal.summary, publishedBlogCount: publishedBlogs.length }
-};
-const publicJournalSource = {
-  ...journalSource,
-  summary: { ...journalSource.summary, publishedBlogCount: publishedBlogs.length },
-  blogs: publishedBlogs
-};
 const blogDiscovery = resolveBlogDiscovery(blogTaxonomy, publishedBlogs);
-const contentSearchIndex = buildContentSearchIndex(journalSource, publishedBlogs, blogDiscovery);
+const contentSearchIndex = buildContentSearchIndex(journal, publishedBlogs, blogDiscovery);
 const footerGroups = resolveFooterGroups(sitePresentation, projectPresentations);
 const featuredReading = resolveFeaturedReading(blogDiscovery);
 const evidenceChains = resolveEvidenceChains(evidenceChainData, frameworkAdoption, journalSource, blogPublication, irisEngineering, evidenceChainAuthorities);
 
-const featuredNoteById = new Map(journal.featuredNotes.map((note) => [note.id, note]));
-const gameDesignIds = new Set(journalSource.gameDesigns.map((design) => design.id));
-const gameDesignDetailDefinitions = journalSource.gameDesigns.map((design) => ({
-  file: `pages/journal/${design.id}.html`,
-  key: 'journal',
-  title: `${design.title} | ${displayProjectName('sakura-design-journal', 'Myosotis')}`,
-  description: design.summary,
-  canonical: `/pages/journal/${design.id}.html`,
-  schemaType: 'Article',
-  design,
-  note: featuredNoteById.get(design.id)
-}));
-const curatedOnlyDetailDefinitions = journal.featuredNotes.filter((note) => !gameDesignIds.has(note.id)).map((note) => ({
-  file: `pages/journal/${note.id}.html`,
-  key: 'journal',
-  title: `${note.title} | ${displayProjectName('sakura-design-journal', 'Myosotis')}`,
-  description: note.description,
-  canonical: `/pages/journal/${note.id}.html`,
-  schemaType: 'Article',
-  note
-}));
-const journalDetailDefinitions = [...gameDesignDetailDefinitions, ...curatedOnlyDetailDefinitions];
+// Only curated routes can become public. The catalog key can differ from the page slug.
+const notesById = new Map(journal.featuredNotes.map(note => [note.id, note]));
+const designsById = new Map(journalSource.gameDesigns.map(design => [design.id, design]));
+const journalDetailDefinitions = journalCuration.featuredNotes.map(({ id, source }) => {
+  const note = notesById.get(id);
+  const design = source.kind === 'catalog' ? designsById.get(source.id) : undefined;
+  if (!note || (source.kind === 'catalog' && !design)) throw new Error(`Missing curated source for ${id}`);
+  return {
+    file: `pages/journal/${id}.html`,
+    key: 'journal',
+    title: `${note.title} | ${displayProjectName('sakura-design-journal', 'Myosotis')}`,
+    description: note.description,
+    canonical: `/pages/journal/${id}.html`,
+    schemaType: 'Article',
+    note,
+    design
+  };
+});
 const blogDetailDefinitions = publishedBlogs.map((article) => ({
   file: `pages/blog/${article.slug}.html`,
   key: 'journal',
@@ -767,13 +753,13 @@ for (const page of pageDefinitions) {
   }
   if (page.file === 'pages/journal.html') {
     html = html.replace('class="journal-main"', 'class="main-content journal-main"');
-    html = replaceGeneratedBlock(html, 'journal-content', renderJournalContent(publicJournal, publicJournalSource, evidenceChains, contentSearchIndex, projectPresentations.find(({ projectId }) => projectId === 'sakura-design-journal')));
+    html = replaceGeneratedBlock(html, 'journal-content', renderJournalContent(journal, evidenceChains, contentSearchIndex, projectPresentations.find(({ projectId }) => projectId === 'sakura-design-journal')));
   }
   if (page.file === 'pages/game.html') {
     html = replaceGeneratedBlock(html, 'game-evidence', renderEvidenceChains(evidenceChains));
   }
   if (page.file === 'pages/blog.html') {
-    html = replaceGeneratedBlock(html, 'blog-content', renderBlogIndex(publicJournalSource, blogDiscovery, featuredReading));
+    html = replaceGeneratedBlock(html, 'blog-content', renderBlogIndex({ blogs: publishedBlogs }, blogDiscovery, featuredReading));
   }
   if (page.file === 'pages/contact.html') {
     html = replaceGeneratedBlock(html, 'contact-content', renderContactContent(site));
@@ -1327,7 +1313,7 @@ function renderContentSearch(searchIndex) {
 
   return `    <section class="journal-section content-search" id="content-search" data-content-search data-search-index="../data/search-index.json" data-search-limit="12">
         <div class="container">
-            <div class="journal-section-heading"><div><p class="journal-kicker">CONTENT SEARCH</p><h2 id="content-search-title">在 ${searchIndex.totalCount} 个公开内容单元中检索</h2></div><p>搜索文章与研究，或按主题、系列和引擎筛选。</p></div>
+            <div class="journal-section-heading"><div><p class="journal-kicker">CONTENT SEARCH</p><h2 id="content-search-title">搜索研究与文章</h2></div><p>按关键词、类型、系列或引擎查找文章与案例。</p></div>
             <form class="content-search-controls" role="search" aria-labelledby="content-search-title" data-content-search-form>
                 <label class="content-search-query" for="content-search-query"><span>关键词</span><input id="content-search-query" name="query" type="search" autocomplete="off" placeholder="搜索系统、玩法、引擎或主题" data-content-search-query></label>
                 <label><span>内容类型</span><select name="type" data-content-search-type><option value="">全部类型（${searchIndex.totalCount}）</option>${typeOptions}</select></label>
@@ -1337,12 +1323,12 @@ function renderContentSearch(searchIndex) {
             </form>
             <p class="content-search-status" id="content-search-status" aria-live="polite" data-content-search-status>正在加载内容……</p>
             <div class="content-search-results" id="content-search-results" aria-label="检索结果" aria-describedby="content-search-status" data-content-search-results></div>
-            <noscript><p class="content-search-fallback">浏览器未启用 JavaScript。仍可通过<a href="blog.html">正式文章</a>、<a href="#game-design-library">游戏设计资料库</a>和<a href="#recent-audits">近期审计</a>浏览公开内容。</p></noscript>
+            <noscript><p class="content-search-fallback">浏览器未启用 JavaScript。仍可通过<a href="blog.html">正式文章</a>和<a href="#featured-notes">精选研究</a>浏览公开内容。</p></noscript>
         </div>
     </section>`;
 }
 
-function renderJournalContent(journalData, sourceData, chains, searchIndex, presentation) {
+function renderJournalContent(journalData, chains, searchIndex, presentation) {
   const streams = journalData.streams.map((stream, index) => `
                 <article class="stream-card" data-stream="${escapeAttribute(stream.id)}">
                     <div class="stream-card-topline"><span>0${index + 1}</span><i class="fas ${escapeAttribute(stream.icon)}" aria-hidden="true"></i></div>
@@ -1359,27 +1345,12 @@ function renderJournalContent(journalData, sourceData, chains, searchIndex, pres
                     <p class="note-finding"><strong>核心结论</strong>${escapeHtml(note.finding)}</p>
                     <a class="note-link" href="journal/${encodeURIComponent(note.id)}.html">阅读精选研究摘要<i class="fas fa-arrow-right" aria-hidden="true"></i></a>
                 </article>`).join('');
-  const recentAudits = sourceData.audits.slice(0, 6).map((audit) => `
-                <article class="journal-update-card" id="${escapeAttribute(audit.id)}">
-                    <p class="project-status">框架审计 · ${escapeHtml(audit.updatedAt)}</p>
-                    <h3>${escapeHtml(audit.title)}</h3>
-                </article>`).join('');
-  // Keep the full static archive without repeating template indentation for every card.
-  const gameDesigns = sourceData.gameDesigns.map((design) => [
-    `<article class="design-summary-card" id="design-${escapeAttribute(design.id)}">`,
-    `<p class="project-status">游戏设计范式 · ${escapeHtml(design.updatedAt)}</p>`,
-    `<h3>${escapeHtml(design.title)}</h3>`,
-    `<p>${escapeHtml(design.summary)}</p>`,
-    `<div class="note-tags">${design.tags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join('')}</div>`,
-    `<a class="note-link" href="journal/${encodeURIComponent(design.id)}.html">阅读公开设计摘要<i class="fas fa-arrow-right" aria-hidden="true"></i></a>`,
-    '</article>'
-  ].join('\n')).join('\n');
 
   return `<header class="journal-hero">
         <div class="container journal-hero-grid">
             <div>
                 <p class="project-breadcrumb"><a href="../index.html">首页</a> / <a href="development.html">项目</a> / Myosotis</p>
-                <p class="journal-kicker">RESEARCH ARCHIVE</p>
+                <p class="journal-kicker">SELECTED RESEARCH</p>
                 <h1>${escapeHtml(presentation.displayName)}</h1>
                 <h2 class="project-hero-subtitle">${escapeHtml(presentation.subtitle)}</h2>
                 <p class="journal-lead">${escapeHtml(presentation.summary)}</p>
@@ -1392,7 +1363,7 @@ ${renderProjectChapters(projectShowcases.chapters['sakura-design-journal'])}
 ${renderContentSearch(searchIndex)}
     <section class="journal-section journal-featured" id="featured-notes">
         <div class="container">
-            <div class="journal-section-heading project-chibi-panel project-chibi-compact"><div class="project-chibi-copy"><p class="journal-kicker">SELECTED NOTES</p><h2 id="featured-notes-title">值得继续追问的问题</h2></div>${renderProjectChibi('myosotis', { compact: true })}</div>
+            <div class="journal-section-heading project-chibi-panel project-chibi-compact"><div class="project-chibi-copy"><p class="journal-kicker">SELECTED NOTES</p><h2 id="featured-notes-title">六个研究案例</h2></div>${renderProjectChibi('myosotis', { compact: true })}</div>
             <div class="journal-scroll-region journal-featured-scroll" role="region" aria-labelledby="featured-notes-title" tabindex="0">
                 <div class="note-grid">${notes}
                 </div>
@@ -1403,24 +1374,6 @@ ${renderContentSearch(searchIndex)}
         <div class="container">
             <div class="journal-section-heading"><div><p class="journal-kicker">KNOWLEDGE STREAMS</p><h2>沿着问题继续研究</h2></div><p>研究引擎如何工作，提炼游戏为何成立，再用工程记录约束判断是否可靠。</p></div>
             <div class="stream-grid">${streams}
-            </div>
-        </div>
-    </section>
-    <section class="journal-section journal-updates" id="recent-audits">
-        <div class="container">
-            <div class="journal-section-heading"><div><p class="journal-kicker">RECENT FRAMEWORK AUDITS</p><h2 id="recent-audits-title">近期框架审计摘要</h2></div></div>
-            <div class="journal-scroll-region journal-audit-scroll" role="region" aria-labelledby="recent-audits-title" tabindex="0">
-                <div class="journal-update-grid">${recentAudits}
-                </div>
-            </div>
-        </div>
-    </section>
-    <section class="journal-section" id="game-design-library">
-        <div class="container">
-            <div class="journal-section-heading"><div><p class="journal-kicker">GAME DESIGN LIBRARY</p><h2 id="game-design-library-title">全部游戏设计范式公开摘要</h2></div></div>
-            <div class="journal-scroll-region journal-design-scroll" role="region" aria-labelledby="game-design-library-title" tabindex="0">
-                <div class="design-summary-grid">${gameDesigns}
-                </div>
             </div>
         </div>
     </section>
@@ -2308,7 +2261,7 @@ async function writeJournalDetailSources(definitions) {
   await mkdir(directory, { recursive: true });
   await Promise.all(definitions.map((definition) => writeFile(
     path.join(root, definition.file),
-    definition.design ? renderGameDesignDetailSource(definition) : renderJournalDetailSource(definition.note)
+    renderJournalDetailSource(definition)
   )));
 }
 
@@ -2379,60 +2332,17 @@ function renderBlogDetailSource({ article, markdown, series, tags, related }) {
 `;
 }
 
-function renderGameDesignDetailSource({ design, note }) {
-  const curatedSummary = note ? `<section class="journal-research-summary" aria-labelledby="curated-summary-title">
-            <p class="journal-kicker">SELECTED RESEARCH SUMMARY</p>
-            <h2 id="curated-summary-title">精选研究结构摘要</h2>
-            <div class="journal-detail-grid">
-                <section><span>01 · QUESTION</span><h3>问题背景</h3><p>${escapeHtml(note.question)}</p></section>
-                <section><span>02 · METHOD</span><h3>研究方法</h3><p>${escapeHtml(note.method)}</p></section>
-                <section><span>03 · FINDING</span><h3>核心发现</h3><p>${escapeHtml(note.finding)}</p></section>
-                <section><span>04 · IMPACT</span><h3>对框架或游戏的影响</h3><p>${escapeHtml(note.impact)}</p></section>
-            </div>
-        </section>` : '';
-  return `<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${escapeHtml(design.title)} | ${escapeHtml(displayProjectName('sakura-design-journal', 'Myosotis'))}</title>
-    <link rel="stylesheet" href="../../style/main.css">
-    <link rel="stylesheet" href="../../style/journal.css">
-    <link rel="stylesheet" href="../../style/blog.css">
-    <!-- brand-styles:start -->
-    <link rel="stylesheet" href="../../style/iris-sakura.css">
-    <!-- brand-styles:end -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
-</head>
-<body>
-<a class="skip-link" href="#main-content">跳到主要内容</a>
-<nav class="navbar"></nav>
-<main id="main-content" class="journal-detail-main">
-    <article class="container journal-detail journal-research-detail">
-        <a class="journal-back" href="../journal.html#design-${escapeAttribute(design.id)}"><i class="fas fa-arrow-left" aria-hidden="true"></i>返回游戏设计范式</a>
-        <header><p class="journal-kicker">游戏设计范式 · ${escapeHtml(design.updatedAt)}</p><h1>${escapeHtml(design.title)}</h1><p>${escapeHtml(design.summary)}</p><div class="note-tags">${design.tags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join('')}</div></header>
-        ${curatedSummary}
-        <section class="journal-research-body" aria-labelledby="public-summary-title">
-            <div class="journal-prose-heading"><p class="journal-kicker">PUBLIC SUMMARY</p><h2 id="public-summary-title">公开设计摘要</h2></div>
-            <div class="blog-prose research-prose"><p>此页面公开该设计范式的标题、摘要、标签与更新时间，供站点导航、检索和项目关联使用。</p><p>完整设计正文保留在 Journal 研究仓库中，默认不进入个人站公开导出。</p></div>
-        </section>
-        <footer class="journal-detail-update"><strong>更新时间</strong><time datetime="${escapeAttribute(design.updatedAt)}">${escapeHtml(design.updatedAt)}</time></footer>
-    </article>
-</main>
-<footer class="footer"></footer>
-<script src="../../dist/site.js" type="module"></script>
-</body>
-</html>
-`;
-}
-
 function renderPublicMarkdown(markdown, headingFloor = 2) {
   const headingCounts = new Map();
   let previousHeadingDepth = headingFloor - 1;
   const renderer = new marked.Renderer();
+  const renderLink = renderer.link;
+  renderer.link = function (token) {
+    // Preserve the original blog text even when the referenced detail is archived.
+    const route = /^(?:\.\.|\/pages)\/journal\/([a-z0-9-]+)\.html(?:[?#].*)?$/u.exec(token.href);
+    if (route && !notesById.has(route[1])) return this.parser.parseInline(token.tokens);
+    return renderLink.call(this, token);
+  };
   renderer.heading = ({ depth, text }) => {
     const base = markdownHeadingId(text) || 'section';
     const count = headingCounts.get(base) ?? 0;
@@ -2553,7 +2463,7 @@ function renderBlogAliasSource({ redirect, title, description }) {
 `;
 }
 
-function renderJournalDetailSource(note) {
+function renderJournalDetailSource({ note, design }) {
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -2575,7 +2485,7 @@ function renderJournalDetailSource(note) {
 <nav class="navbar"></nav>
 <main id="main-content" class="journal-detail-main">
     <article class="container journal-detail">
-        <a class="journal-back" href="../journal.html"><i class="fas fa-arrow-left" aria-hidden="true"></i>返回研究记录</a>
+        <a class="journal-back" href="../journal.html#note-${escapeAttribute(note.id)}"><i class="fas fa-arrow-left" aria-hidden="true"></i>返回精选研究</a>
         <header><p class="journal-kicker">${escapeHtml(note.track)} · ${escapeHtml(note.updatedAt)}</p><h1>${escapeHtml(note.title)}</h1><p>${escapeHtml(note.description)}</p><div class="note-tags">${note.tags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join('')}</div></header>
         ${readingBody(`<div class="journal-detail-grid">
             <section><span>01 · QUESTION</span><h2 id="question">问题背景</h2><p>${escapeHtml(note.question)}</p></section>
@@ -2583,6 +2493,10 @@ function renderJournalDetailSource(note) {
             <section><span>03 · FINDING</span><h2 id="finding">核心发现</h2><p>${escapeHtml(note.finding)}</p></section>
             <section><span>04 · IMPACT</span><h2 id="impact">对框架或游戏的影响</h2><p>${escapeHtml(note.impact)}</p></section>
         </div>`)}
+        ${design ? `<section class="journal-research-body" aria-labelledby="public-summary-title">
+            <h2 id="public-summary-title">设计摘要</h2>
+            <div class="blog-prose research-prose"><p>${escapeHtml(design.summary)}</p></div>
+        </section>` : ''}
         <footer class="journal-detail-update"><strong>更新时间</strong><time datetime="${escapeAttribute(note.updatedAt)}">${escapeHtml(note.updatedAt)}</time></footer>
     </article>
 </main>

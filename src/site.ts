@@ -764,7 +764,7 @@ class SiteShell {
             render();
         } catch {
             if (signal.aborted) return;
-            status.textContent = '内容暂时无法加载，请稍后重试，或浏览下方的精选主题与资料库。';
+            status.textContent = '内容暂时无法加载，请稍后重试，或浏览下方的精选研究。';
             root.dataset.searchState = 'failed';
         }
     }
@@ -783,7 +783,7 @@ class SiteShell {
         const link = document.createElement('a');
         link.className = 'note-link';
         link.href = entry.url;
-        link.textContent = entry.type === 'framework-audit' ? '查看审计检索上下文' : '打开内容';
+        link.textContent = '打开内容';
         link.setAttribute('aria-label', `${link.textContent}：${entry.title}`);
 
         article.append(meta, heading, summary);

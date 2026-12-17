@@ -25,12 +25,15 @@ test('static search index covers only approved public content with useful facets
   ]);
   const publishedBlogs = await loadPublishedBlogs(source, publication);
   const discovery = resolveBlogDiscovery(taxonomy, publishedBlogs);
-  const expected = buildContentSearchIndex(source, publishedBlogs, discovery);
+  const selection = await readJson('data/journal.json');
+  const expected = buildContentSearchIndex(selection, publishedBlogs, discovery);
   const generated = await readJson('data/search-index.json');
 
   assert.deepEqual(generated, expected);
-  assert.equal(generated.totalCount, source.audits.length + source.gameDesigns.length + publishedBlogs.length);
-  assert.deepEqual(generated.facets.types.map((entry) => entry.id), ['article', 'game-design', 'framework-audit']);
+  assert.equal(generated.totalCount, 6 + publishedBlogs.length);
+  assert.deepEqual(generated.facets.types.map((entry) => entry.id), ['article', 'game-design', 'engine-research']);
+  assert.deepEqual(generated.entries.filter(entry => entry.type !== 'article').map(entry => entry.url).sort(),
+    selection.featuredNotes.map(note => `/pages/journal/${note.id}.html`).sort());
   assert.equal(generated.facets.series.length, discovery.series.length);
   assert.ok(generated.facets.engines.length > 0);
   assert.ok(generated.facets.engines.every((entry) => entry.count > 0));
